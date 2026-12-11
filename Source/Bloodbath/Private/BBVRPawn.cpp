@@ -213,6 +213,7 @@ void ABBVRPawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	if (IsLocallyControlled() && IsDesktopMode()) TickDesktop(DeltaSeconds);
+	else if (IsLocallyControlled()) ApplyStickInput(DeltaSeconds);
 
 	if (IsLocallyControlled())
 	{
@@ -342,6 +343,34 @@ void ABBVRPawn::HandlePartSevered(EBBBodyPart Part, FVector Direction)
 	if (Part == EBBBodyPart::ForearmL) Hitboxes->SetPartEnabled(EBBBodyPart::HandL, false);
 	if (Part == EBBBodyPart::UpperArmR) { Hitboxes->SetPartEnabled(EBBBodyPart::ForearmR, false); Hitboxes->SetPartEnabled(EBBBodyPart::HandR, false); }
 	if (Part == EBBBodyPart::ForearmR) Hitboxes->SetPartEnabled(EBBBodyPart::HandR, false);
+}
+
+void ABBVRPawn::ApplyStickInput(float Dt)
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !bStickLocomotion) { Locomotion->SetStickVelocity(FVector::ZeroVector); return; }
+	auto Axis = [PC](std::initializer_list<FKey> Keys)
+	{
+		float V = 0.f;
+		for (const FKey& K : Keys) { const float A = PC->GetInputAnalogKeyState(K); if (FMath::Abs(A) > FMath::Abs(V)) V = A; }
+		return V;
+	};
+	const float MX = Axis({ EKeys::OculusTouch_Left_Thumbstick_X, FKey(TEXT("MotionController_Left_Thumbstick_X")), EKeys::ValveIndex_Left_Thumbstick_X, EKeys::Vive_Left_Trackpad_X });
+	const float MY = Axis({ EKeys::OculusTouch_Left_Thumbstick_Y, FKey(TEXT("MotionController_Left_Thumbstick_Y")), EKeys::ValveIndex_Left_Thumbstick_Y, EKeys::Vive_Left_Trackpad_Y });
+	const float TX = Axis({ EKeys::OculusTouch_Right_Thumbstick_X, FKey(TEXT("MotionController_Right_Thumbstick_X")), EKeys::ValveIndex_Right_Thumbstick_X, EKeys::Vive_Right_Trackpad_X });
+	const FVector2D Move(FMath::Abs(MX) > 0.15f ? MX : 0.f, FMath::Abs(MY) > 0.15f ? MY : 0.f);
+	// Walk relative to where the head faces.
+	FRotator Yaw(0.f, Camera->GetComponentRotation().Yaw, 0.f);
+	const FVector Dir = Yaw.RotateVector(FVector(Move.Y, Move.X, 0.f));
+	Locomotion->SetStickVelocity(Dir.GetClampedToMaxSize(1.f) * StickSpeed);
+	if (FMath::Abs(TX) > 0.3f)   // smooth turn about the head, so you don't swing away from where you stand
+	{
+		const FVector Pivot = Camera->GetComponentLocation();
+		const FQuat Q(FVector::UpVector, FMath::DegreesToRadians(TX * StickTurnSpeed * Dt));
+		AddActorWorldRotation(Q);
+		const FVector Off = GetActorLocation() - Pivot;
+		SetActorLocation(Pivot + Q.RotateVector(Off));
+	}
 }
 
 void ABBVRPawn::ReadFingerInput(FBBVRPose& Pose) const

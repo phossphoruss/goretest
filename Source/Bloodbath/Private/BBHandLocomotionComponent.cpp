@@ -192,6 +192,7 @@ void UBBHandLocomotionComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	const FVector PushL = StepHand(Left, LeftController->GetComponentLocation(), true, DeltaTime);
 	const FVector PushR = StepHand(Right, RightController->GetComponentLocation(), false, DeltaTime);
 
+	if (!StickVelocity.IsNearlyZero()) MoveBody(StickVelocity * DeltaTime);   // thumbstick walking
 	const bool bTouching = Left.bTouching || Right.bTouching;
 	if (bTouching)
 	{

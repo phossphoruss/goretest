@@ -56,6 +56,9 @@ public:
 	bool IsGrounded() const { return bBodyGrounded || Left.bTouching || Right.bTouching; }
 
 	/** Teleport-safe reset (spawn, respawn, server correction). */
+	/** Thumbstick walking: desired horizontal velocity (cm/s, world space), added to the arm locomotion. */
+	void SetStickVelocity(const FVector& V) { StickVelocity = V; }
+
 	UFUNCTION(BlueprintCallable, Category = "Bloodbath|Locomotion")
 	void ResetState();
 
@@ -109,6 +112,7 @@ private:
 	FBBLocoHand Left;
 	FBBLocoHand Right;
 	FVector Velocity = FVector::ZeroVector;
+	FVector StickVelocity = FVector::ZeroVector;
 	bool bBodyGrounded = false;
 	bool bWasTouching = false;
 

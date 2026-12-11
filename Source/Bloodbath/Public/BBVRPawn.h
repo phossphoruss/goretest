@@ -118,6 +118,10 @@ protected:
 	/** The engine's stock VR hands (XRMannequins), shown to the owner on the controllers. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> DefaultHandL;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> DefaultHandR;
+	/** Left thumbstick walks, right thumbstick turns (on top of the arm locomotion). */
+	UPROPERTY(EditAnywhere, Category = "Locomotion") bool bStickLocomotion = true;
+	UPROPERTY(EditAnywhere, Category = "Locomotion") float StickSpeed = 230.f;
+	UPROPERTY(EditAnywhere, Category = "Locomotion") float StickTurnSpeed = 110.f;
 	/** Hand-mesh offset from the tracked hand (tuned for the XRMannequins hands). */
 	UPROPERTY(EditAnywhere, Category = "Body") FRotator DefaultHandRotation = FRotator(0.f, 0.f, 0.f);
 	UPROPERTY(EditAnywhere, Category = "Body") FVector DefaultHandOffset = FVector::ZeroVector;
@@ -147,6 +151,7 @@ private:
 	void ReadFingerInput(FBBVRPose& Pose) const;
 	void CopyPoseToArms();
 	void UpdateDefaultHands();
+	void ApplyStickInput(float Dt);
 	TArray<int32> ArmsToBody; // arms bone index -> body bone index
 	TArray<int32> WatchToBody; // watch bone index -> body bone index
 	void CopyPoseToWatch();
