@@ -118,6 +118,8 @@ protected:
 	/** The engine's stock VR hands (XRMannequins), shown to the owner on the controllers. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> DefaultHandL;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> DefaultHandR;
+	/** The player's own modelled arms: off (the stock VR hands are shown instead). The dummy/other bodies keep theirs. */
+	UPROPERTY(EditAnywhere, Category = "Body") bool bShowFirstPersonArms = false;
 	/** Left thumbstick walks, right thumbstick turns (on top of the arm locomotion). */
 	UPROPERTY(EditAnywhere, Category = "Locomotion") bool bStickLocomotion = true;
 	UPROPERTY(EditAnywhere, Category = "Locomotion") float StickSpeed = 230.f;

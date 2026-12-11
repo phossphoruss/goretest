@@ -130,7 +130,7 @@ void ABBVRPawn::BeginPlay()
 	Locomotion->Setup(Camera, LeftController, RightController, Injury);
 
 	if (USkeletalMesh* BM = BodyMesh.LoadSynchronous()) Body->SetSkinnedAssetAndUpdate(BM);
-	if (USkeletalMesh* AM = ArmsMesh.LoadSynchronous())
+	if (USkeletalMesh* AM = bShowFirstPersonArms ? ArmsMesh.LoadSynchronous() : nullptr)
 	{
 		FirstPersonArms->SetSkinnedAssetAndUpdate(AM);
 		// Same skeleton, but map bones by name so any arms mesh works.
