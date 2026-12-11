@@ -4,6 +4,11 @@
 #include "BBInjuryComponent.h"
 #include "BBSeveredLimb.h"
 #include "BBGoreManager.h"
+#include "BBVRPawn.h"
+#include "BBPlaytest.h"
+#include "Components/SphereComponent.h"
+#include "IXRTrackingSystem.h"
+#include "IHeadMountedDisplay.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -77,9 +82,41 @@ void ABBGoreTestBlade::SamplePoints(FVector Out[NumSamples]) const
 	}
 }
 
+void ABBGoreTestBlade::UpdateVRGrab(float Dt)
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	ABBVRPawn* Pawn = PC ? Cast<ABBVRPawn>(PC->GetPawn()) : nullptr;
+	if (!Pawn) return;
+	const FVector Hands[2] = { Pawn->GetHandCollider(true)->GetComponentLocation(), Pawn->GetHandCollider(false)->GetComponentLocation() };
+	const FQuat Rots[2] = { Pawn->GetHandCollider(true)->GetComponentQuat(), Pawn->GetHandCollider(false)->GetComponentQuat() };
+	if (HeldBy == -1)
+	{
+		for (int32 i = 0; i < 2; ++i)   // 0 = left, 1 = right
+			if (Pawn->GetGrip(i == 0) > 0.6f && FVector::Dist(Hands[i], GetActorLocation()) < GrabRadius) { HeldBy = i; break; }
+	}
+	if (HeldBy != -1)
+	{
+		if (Pawn->GetGrip(HeldBy == 0) < 0.25f) { HeldBy = -1; LooseTime = 0.f; }
+		else
+		{
+			const FQuat R = Rots[HeldBy];   // blade points where the hand points
+			SetActorLocationAndRotation(Hands[HeldBy], FRotationMatrix::MakeFromZX(R.GetForwardVector(), R.GetRightVector()).ToQuat());
+			return;
+		}
+	}
+	// Loose: fall until something is under it, and go back to the start a few seconds after being dropped.
+	LooseTime += Dt;
+	if (LooseTime > ReturnAfter) { SetActorLocationAndRotation(HomeLoc, HomeRot); LooseTime = 0.f; bHavePrev = false; return; }
+	FHitResult Hit;
+	const FVector A = GetActorLocation();
+	FCollisionQueryParams Q; Q.AddIgnoredActor(this);
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, A, A - FVector(0, 0, 6.f + 400.f * Dt), ECC_Visibility, Q)) SetActorLocation(A - FVector(0, 0, 400.f * Dt));
+}
+
 void ABBGoreTestBlade::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bVRMode) UpdateVRGrab(DeltaSeconds);
 	FVector Now[NumSamples];
 	SamplePoints(Now);
 	if (!bHavePrev || DeltaSeconds <= KINDA_SMALL_NUMBER)
@@ -269,6 +306,18 @@ void ABBGoreTestPawn::Tick(float DeltaSeconds)
 
 // ============================================================ Game mode
 
+static TAutoConsoleVariable<int32> CVarGoreTestVR(TEXT("bb.GoreTestVR"), 0, TEXT("1 = run the gore test as the VR game even without a headset (desktop-emulated hands)."));
+
+static bool HeadsetPresent()
+{
+	return CVarGoreTestVR.GetValueOnGameThread() != 0 || (GEngine && GEngine->XRSystem.IsValid() && GEngine->XRSystem->GetHMDDevice() && GEngine->XRSystem->GetHMDDevice()->IsHMDEnabled());
+}
+
+UClass* ABBGoreTestGameMode::GetDefaultPawnClassForController_Implementation(AController* InController)
+{
+	return HeadsetPresent() ? ABBVRPawn::StaticClass() : ABBGoreTestPawn::StaticClass();   // headset = the real VR player
+}
+
 ABBGoreTestGameMode::ABBGoreTestGameMode()
 {
 	DefaultPawnClass = ABBGoreTestPawn::StaticClass();
@@ -280,6 +329,14 @@ void ABBGoreTestGameMode::StartPlay()
 	Super::StartPlay();
 	ResetDummy();
 	ResetBlade();
+	if (HeadsetPresent() && Blade.IsValid())
+	{
+		Blade->SetActorLocationAndRotation(VRBladeLocation, FRotator::ZeroRotator);
+		Blade->SetVRMode(true);
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		GetWorld()->SpawnActor<ABBPlaytestKit>(FVector(110.f, -60.f, 0.f), FRotator::ZeroRotator, P);   // summon-dummy button
+	}
 }
 
 void ABBGoreTestGameMode::ResetDummy()

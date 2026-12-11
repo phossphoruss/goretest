@@ -40,6 +40,13 @@ public:
 	/** Seconds before the same body part can be hit again by this blade. */
 	UPROPERTY(EditAnywhere, Category = "Blade") float PartCooldown = 0.25f;
 
+	/** VR: the blade can be gripped (grip squeeze near the handle), follows the hand, drops when let go and returns
+	 *  to where it started a few seconds later. Used by the VR gore test and the playtest kit. */
+	void SetVRMode(bool bOn) { bVRMode = bOn; if (bOn) { SwingSpeedScale = 1.f; HomeLoc = GetActorLocation(); HomeRot = GetActorRotation(); } }
+	bool IsHeld() const { return HeldBy != -1; }
+	UPROPERTY(EditAnywhere, Category = "Blade") float GrabRadius = 40.f;
+	UPROPERTY(EditAnywhere, Category = "Blade") float ReturnAfter = 4.f;
+
 	/** Last hit, for the on-screen readout. */
 	FString LastHitText;
 
@@ -52,6 +59,12 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Handle;
 
 private:
+	bool bVRMode = false;
+	int32 HeldBy = -1;        // -1 nobody, 0 left hand, 1 right hand
+	float LooseTime = 0.f;
+	FVector HomeLoc = FVector::ZeroVector;
+	FRotator HomeRot = FRotator::ZeroRotator;
+	void UpdateVRGrab(float Dt);
 	static constexpr int32 NumSamples = 6;
 	FVector PrevSamples[NumSamples];
 	bool bHavePrev = false;
@@ -95,6 +108,7 @@ class BLOODBATH_API ABBGoreTestGameMode : public AGameModeBase
 public:
 	ABBGoreTestGameMode();
 	virtual void StartPlay() override;
+	virtual UClass* GetDefaultPawnClassForController_Implementation(AController* InController) override;
 
 	/** Removes the dummy (and its cut-off pieces and blood) and stands a fresh one up. */
 	UFUNCTION(BlueprintCallable, Category = "Bloodbath|GoreTest") void ResetDummy();
@@ -106,6 +120,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "GoreTest") FVector DummyLocation = FVector(220.f, 0.f, 0.f);
 	/** Starts beside the dummy at its depth, so dragging it sideways/down goes through the body. */
 	UPROPERTY(EditAnywhere, Category = "GoreTest") FVector BladeLocation = FVector(212.f, 105.f, 70.f);
+	/** With a headset: the blade waits at hand height in front of the player instead. */
+	UPROPERTY(EditAnywhere, Category = "GoreTest") FVector VRBladeLocation = FVector(70.f, 45.f, 100.f);
 
 private:
 	TWeakObjectPtr<ABBPuppet> Dummy;

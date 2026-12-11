@@ -34,9 +34,7 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Stand;
 	TWeakObjectPtr<ABBGoreTestBlade> Sword;
 	TArray<TWeakObjectPtr<ABBPuppet>> Dummies;
-	enum class EHolder : uint8 { None, Left, Right };
-	EHolder Holder = EHolder::None;
 	float ButtonCooldown = 0.f;
-	FVector SwordHome;
+	FVector SwordHome;   // where the sword is made if the level has none
 	void Summon(const FVector& Near, const FVector& Toward);
 };
