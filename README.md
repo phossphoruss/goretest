@@ -1,5 +1,5 @@
-# goretest
+# goretest — BLOODBATH VR gore test
 
-BLOODBATH VR gore demo (WebXR). Open the page in a VR browser (Quest Browser etc.) and press **Enter VR**, or use a desktop browser: click to grab the sword, move the mouse to swing it, **B** to spawn a dummy.
+Unreal Engine 5.9 VR project (Quest standalone). Grab the sword with the grip, cut the dummy, press the red button for a new one.
 
-Live page: https://phossphoruss.github.io/goretest/
+**Play it on a Quest:** download the APK and OBB from the [latest release](https://github.com/phossphoruss/goretest/releases/latest) and install with `adb` (steps are in the release notes).
