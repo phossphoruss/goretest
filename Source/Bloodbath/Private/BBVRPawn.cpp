@@ -296,6 +296,13 @@ static void SetAnimFloat(UAnimInstance* A, const TCHAR* Name, float V)
 	else if (FDoubleProperty* D = FindFProperty<FDoubleProperty>(A->GetClass(), FName(Name))) D->SetPropertyValue_InContainer(A, V);
 }
 
+// The stock hand anim BP only ships right-hand animations; the left hand plays them through a Mirror switch.
+static void SetAnimBool(UAnimInstance* A, const TCHAR* Name, bool V)
+{
+	if (!A) return;
+	if (FBoolProperty* P = FindFProperty<FBoolProperty>(A->GetClass(), FName(Name))) P->SetPropertyValue_InContainer(A, V);
+}
+
 void ABBVRPawn::UpdateDefaultHands()
 {
 	if (!IsLocallyControlled()) return;
@@ -309,6 +316,8 @@ void ABBVRPawn::UpdateDefaultHands()
 		const float Grip = (bLeft ? ShownPose.LeftGrip : ShownPose.RightGrip) / 255.f;
 		const float Trig = (bLeft ? ShownPose.LeftTrigger : ShownPose.RightTrigger) / 255.f;
 		UAnimInstance* A = H->GetAnimInstance();
+		SetAnimBool(A, TEXT("Mirror"), bLeft);
+		SetAnimBool(A, TEXT("bMirror"), bLeft);
 		SetAnimFloat(A, TEXT("PoseAlphaGrasp"), Grip);
 		SetAnimFloat(A, TEXT("PoseAlphaIndexCurl"), Trig);
 	}

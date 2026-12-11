@@ -53,7 +53,10 @@ void UBBHandLocomotionComponent::ResetState()
 FVector UBBHandLocomotionComponent::BodyCentre() const
 {
 	const FVector Eye = Head.IsValid() ? Head->GetComponentLocation() : GetOwner()->GetActorLocation();
-	return Eye + FVector(0, 0, BodyRadius - BodyHeight * 0.5f);
+	// Collider runs from the feet up to HeadClearance below the eyes (the head itself never collides).
+	const float Bottom = -(BodyHeight - BodyRadius);
+	const float Top = -HeadClearance;
+	return Eye + FVector(0, 0, (Bottom + Top) * 0.5f);
 }
 
 void UBBHandLocomotionComponent::UpdateHandStrength()
@@ -141,7 +144,7 @@ FVector UBBHandLocomotionComponent::MoveBody(const FVector& Delta)
 
 	AActor* Owner = GetOwner();
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BBBodySweep), false, Owner);
-	const FCollisionShape Body = FCollisionShape::MakeCapsule(BodyRadius, BodyHeight * 0.5f);
+	const FCollisionShape Body = FCollisionShape::MakeCapsule(BodyRadius, FMath::Max(BodyRadius, (BodyHeight - BodyRadius - HeadClearance) * 0.5f));
 	const float FloorZ = FMath::Cos(FMath::DegreesToRadians(MaxFloorAngle));
 
 	FVector Applied = FVector::ZeroVector;

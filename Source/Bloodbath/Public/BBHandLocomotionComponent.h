@@ -75,6 +75,8 @@ public:
 	/** Body capsule height from just above the eyes down to where the stub legs touch the floor.
 	 *  This fixes the in-game eye height (~BodyHeight - BodyRadius) whatever the player's real height. */
 	UPROPERTY(EditAnywhere, Category = "Tuning") float BodyHeight = 125.f;
+	/** The body collider stops this far below the eyes, so the head passes through things (reach over a table, lean into the sword). */
+	UPROPERTY(EditAnywhere, Category = "Tuning") float HeadClearance = 40.f;
 	UPROPERTY(EditAnywhere, Category = "Tuning") float Gravity = 980.f;
 	/** Multiplies the release velocity (Gorilla Tag's "jump multiplier"). */
 	UPROPERTY(EditAnywhere, Category = "Tuning") float LaunchMultiplier = 1.1f;
