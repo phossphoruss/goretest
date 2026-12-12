@@ -175,14 +175,8 @@ bool FBBFirstPersonTest::RunTest(const FString&)
 	TestFalse(TEXT("everyone else can see the body"), P->GetBody()->bOnlyOwnerSee);
 	TestTrue(TEXT("first-person arms are only visible to the owner"), P->GetFirstPersonArms()->bOnlyOwnerSee);
 	TestNotNull(TEXT("body mesh loaded"), P->GetBody()->GetSkinnedAsset());
-	USkinnedAsset* Arms = P->GetFirstPersonArms()->GetSkinnedAsset();
-	if (TestNotNull(TEXT("arms mesh loaded"), Arms))
-	{
-		// The arms copy the body's pose every frame (owner only; this test pawn has no controller, so pose once by hand).
-		// The arms mesh must not contain the head or torso (they'd block the view).
-		const FBoxSphereBounds Bo = Arms->GetBounds();
-		AddInfo(FString::Printf(TEXT("arms mesh bounds %s"), *Bo.GetBox().ToString()));
-	}
+	// The player's own modelled arms are off on purpose (the stock VR hands are shown instead).
+	TestNull(TEXT("no first-person arms mesh is loaded"), P->GetFirstPersonArms()->GetSkinnedAsset());
 	TestTrue(TEXT("hitboxes exist for all 10 body parts"), P->GetHitboxes()->Shapes.Num() == 10 && P->GetHitboxes()->GetCapsule(EBBBodyPart::Head) != nullptr);
 	return true;
 }
