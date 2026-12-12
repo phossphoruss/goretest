@@ -121,6 +121,8 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> DefaultHandL;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> DefaultHandR;
 	/** The player's own modelled arms: off (the stock VR hands are shown instead). The dummy/other bodies keep theirs. */
+	UPROPERTY(EditAnywhere, Category = "Body") float ChestBack = 14.f;   // cm: your own torso is drawn this far behind where it really is, so the chest does not sit under your eyes
+	UPROPERTY(EditAnywhere, Category = "Body") float ChestDown = 4.f;    // cm lower
 	UPROPERTY(EditAnywhere, Category = "Body") bool bShowFirstPersonArms = true;   // the player model's own arms and hands (the stock VR hands are not used)
 	/** How much bigger than life the player is (world-to-meters scale; the body, hands and collision scale with it). */
 	UPROPERTY(EditAnywhere, Category = "Body") float PlayerScale = 1.25f;

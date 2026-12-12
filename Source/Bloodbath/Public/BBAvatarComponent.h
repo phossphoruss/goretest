@@ -45,6 +45,7 @@ public:
 	void ApplyPose(const FBBAvatarInput& In);
 
 	/** Eye position relative to the body, facing +X (whatever way the mesh itself faces). The body is placed so this lands on the HMD. */
+	float GetBodyYaw() const { return BodyYaw; }
 	UPROPERTY(EditAnywhere, Category = "Avatar") FVector EyeInMesh = FVector(9.f, 0.f, 128.f);
 	/** Largest curl per finger joint (deg) at full grip/trigger. */
 	UPROPERTY(EditAnywhere, Category = "Avatar") float MaxCurlDeg = 70.f;

@@ -66,27 +66,29 @@ FName UBBGoreComponent::GetBoneForPart(EBBBodyPart Part) const
 	return B ? *B : NAME_None;
 }
 
+// Measured off SK_Player (Tools: the loop of skin vertices that touches the collapsed bone): where the funnel's mouth sits
+// along the outward direction from the joint (negative = back toward the body), and the mouth's radius (SM_StumpDisc is 10 cm).
 static float CapOffset(EBBBodyPart Part)
 {
 	switch (Part)
 	{
-	case EBBBodyPart::UpperArmL: case EBBBodyPart::UpperArmR: return 3.f;
-	case EBBBodyPart::ForearmL: case EBBBodyPart::ForearmR: return 3.f;
-	case EBBBodyPart::Head: return 2.f;
-	default: return 1.f;
+	case EBBBodyPart::UpperArmL: case EBBBodyPart::UpperArmR: return -7.3f;
+	case EBBBodyPart::ForearmL: case EBBBodyPart::ForearmR: return 0.f;
+	case EBBBodyPart::HandL: case EBBBodyPart::HandR: return 0.f;
+	case EBBBodyPart::Head: return -10.3f;
+	default: return 0.f;
 	}
 }
 
 float UBBGoreComponent::CapScale(EBBBodyPart Part) const
 {
-	// SM_StumpDisc is 10 cm in radius; these match the skin ring left where each limb is cut (measured off the mesh).
 	switch (Part)
 	{
-	case EBBBodyPart::Head: return 1.0f;
+	case EBBBodyPart::Head: return 1.42f;
 	case EBBBodyPart::LegL: case EBBBodyPart::LegR: return 1.6f;
-	case EBBBodyPart::UpperArmL: case EBBBodyPart::UpperArmR: return 1.15f;
-	case EBBBodyPart::ForearmL: case EBBBodyPart::ForearmR: return 0.7f;
-	default: return 0.6f;
+	case EBBBodyPart::UpperArmL: case EBBBodyPart::UpperArmR: return 1.7f;
+	case EBBBodyPart::ForearmL: case EBBBodyPart::ForearmR: return 0.9f;
+	default: return 0.4f;   // hands: the wrist ring is 4 cm in radius
 	}
 }
 

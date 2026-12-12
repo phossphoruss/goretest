@@ -278,11 +278,37 @@ void ABBVRPawn::CopyPoseToArms()
 {
 	// Only the owner ever sees the arms: other machines skip the work.
 	if (!IsLocallyControlled() || !FirstPersonArms->GetSkinnedAsset()) return;
-	FirstPersonArms->SetWorldTransform(Body->GetComponentTransform());
+	// Your own torso is drawn a little behind and below where it really is (the chest would otherwise sit right under
+	// your eyes), while the arms keep reaching your real hands: the shoulders are moved back by the same amount.
+	FTransform ArmsXf = Body->GetComponentTransform();
+	const FVector Back = FRotator(0.f, Avatar->GetBodyYaw(), 0.f).RotateVector(FVector(-ChestBack, 0.f, -ChestDown)) * Body->GetComponentScale().X;
+	ArmsXf.AddToTranslation(Back);
+	FirstPersonArms->SetWorldTransform(ArmsXf);
 	TArray<FTransform>& Dst = FirstPersonArms->BoneSpaceTransforms;
 	const TArray<FTransform>& Src = Body->BoneSpaceTransforms;
 	for (int32 i = 0; i < Dst.Num() && i < ArmsToBody.Num(); ++i)
 		if (Src.IsValidIndex(ArmsToBody[i])) Dst[i] = Src[ArmsToBody[i]];
+	if (USkeletalMesh* AM = Cast<USkeletalMesh>(FirstPersonArms->GetSkinnedAsset()))
+	{
+		const FReferenceSkeleton& Ref = AM->GetRefSkeleton();
+		auto ComponentSpace = [&](int32 Bone)
+		{
+			FTransform CS = FTransform::Identity;
+			TArray<int32> Chain;
+			for (int32 B = Bone; B != INDEX_NONE; B = Ref.GetParentIndex(B)) Chain.Add(B);
+			for (int32 k = Chain.Num() - 1; k >= 0; --k) CS = Dst[Chain[k]] * CS;
+			return CS;
+		};
+		for (const TCHAR* Name : { TEXT("upperarm_l"), TEXT("upperarm_r") })
+		{
+			const int32 BI = Ref.FindBoneIndex(FName(Name));
+			if (!Dst.IsValidIndex(BI)) continue;
+			const int32 ParentBI = Ref.GetParentIndex(BI);
+			if (ParentBI == INDEX_NONE) continue;
+			const FVector ShiftCS = ArmsXf.InverseTransformVectorNoScale(-Back);   // put the shoulder back where it really is
+			Dst[BI].AddToTranslation(ComponentSpace(ParentBI).InverseTransformVector(ShiftCS));
+		}
+	}
 	// You see your own body (arms, hands, chest, legs) but never your head: it is collapsed here (no cap, no flesh:
 	// the skin just ends, behind and below the camera).
 	{
