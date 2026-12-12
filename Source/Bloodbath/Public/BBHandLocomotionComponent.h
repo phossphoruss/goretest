@@ -76,7 +76,7 @@ public:
 	 *  This fixes the in-game eye height (~BodyHeight - BodyRadius) whatever the player's real height. */
 	UPROPERTY(EditAnywhere, Category = "Tuning") float BodyHeight = 125.f;
 	/** The body collider stops this far below the eyes, so the head passes through things (reach over a table, lean into the sword). */
-	UPROPERTY(EditAnywhere, Category = "Tuning") float HeadClearance = 40.f;
+	UPROPERTY(EditAnywhere, Category = "Tuning") float HeadClearance = 45.f;
 	UPROPERTY(EditAnywhere, Category = "Tuning") float Gravity = 980.f;
 	/** Multiplies the release velocity (Gorilla Tag's "jump multiplier"). */
 	UPROPERTY(EditAnywhere, Category = "Tuning") float LaunchMultiplier = 1.1f;
@@ -93,6 +93,9 @@ public:
 	/** Steepest surface (deg) that counts as floor for the body. */
 	UPROPERTY(EditAnywhere, Category = "Tuning") float MaxFloorAngle = 50.f;
 
+	/** Scales every distance/speed tuning (the player is S times bigger than life). */
+	void ScaleTuning(float S);
+
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 protected:
@@ -105,6 +108,8 @@ private:
 	/** Moves the owner by Delta with the body sphere, sliding along walls. Returns the movement applied. */
 	FVector MoveBody(const FVector& Delta);
 	FVector BodyCentre() const;
+	/** Feet-to-top extents of the body collider: the feet are the tracked floor (the actor's origin). */
+	void BodyExtents(float& OutBottom, float& OutTop) const;
 
 	TWeakObjectPtr<USceneComponent> Head;
 	TWeakObjectPtr<USceneComponent> LeftController;

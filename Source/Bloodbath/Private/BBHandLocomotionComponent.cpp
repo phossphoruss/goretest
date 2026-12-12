@@ -50,12 +50,29 @@ void UBBHandLocomotionComponent::ResetState()
 	HistoryIndex = HistoryCount = 0;
 }
 
+void UBBHandLocomotionComponent::ScaleTuning(float S)
+{
+	HandRadius *= S; BodyRadius *= S; BodyHeight *= S; HeadClearance *= S;
+	Gravity *= S; MaxLaunchSpeed *= S; MaxFallSpeed *= S; MaxArmStretch *= S;
+}
+
+void UBBHandLocomotionComponent::BodyExtents(float& OutBottom, float& OutTop) const
+{
+	// The collider stands on the tracked floor (the pawn's origin) and ends HeadClearance below the eyes, so the
+	// hands reach the real ground whatever the player's height, and the head itself never collides.
+	const float EyeZ = Head.IsValid() ? Head->GetComponentLocation().Z : GetOwner()->GetActorLocation().Z + BodyHeight;
+	const float FeetZ = GetOwner()->GetActorLocation().Z;
+	float Bottom = FeetZ - EyeZ;                       // negative: below the eyes
+	if (-Bottom < BodyRadius * 2.f + HeadClearance + 10.f) Bottom = -BodyHeight;   // crouched/odd tracking: fall back
+	OutBottom = Bottom;
+	OutTop = -HeadClearance;
+}
+
 FVector UBBHandLocomotionComponent::BodyCentre() const
 {
 	const FVector Eye = Head.IsValid() ? Head->GetComponentLocation() : GetOwner()->GetActorLocation();
-	// Collider runs from the feet up to HeadClearance below the eyes (the head itself never collides).
-	const float Bottom = -(BodyHeight - BodyRadius);
-	const float Top = -HeadClearance;
+	float Bottom, Top;
+	BodyExtents(Bottom, Top);
 	return Eye + FVector(0, 0, (Bottom + Top) * 0.5f);
 }
 
@@ -144,7 +161,9 @@ FVector UBBHandLocomotionComponent::MoveBody(const FVector& Delta)
 
 	AActor* Owner = GetOwner();
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BBBodySweep), false, Owner);
-	const FCollisionShape Body = FCollisionShape::MakeCapsule(BodyRadius, FMath::Max(BodyRadius, (BodyHeight - BodyRadius - HeadClearance) * 0.5f));
+	float BodyBottom, BodyTop;
+	BodyExtents(BodyBottom, BodyTop);
+	const FCollisionShape Body = FCollisionShape::MakeCapsule(BodyRadius, FMath::Max(BodyRadius, (BodyTop - BodyBottom) * 0.5f));
 	const float FloorZ = FMath::Cos(FMath::DegreesToRadians(MaxFloorAngle));
 
 	FVector Applied = FVector::ZeroVector;

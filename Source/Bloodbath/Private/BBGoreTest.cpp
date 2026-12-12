@@ -40,6 +40,9 @@ ABBGoreTestBlade::ABBGoreTestBlade()
 		C->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 		C->SetCollisionResponseToAllChannels(ECR_Ignore);
 		C->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+		// Object-type queries ignore responses: keep the sword out of the types the locomotion sweeps hit, or a held
+		// sword pushes the player around (it launched them into the air).
+		C->SetCollisionObjectType(ECC_Destructible);
 		return C;
 	};
 	Blade = Part(TEXT("Blade"), Cube.Object);
@@ -131,11 +134,9 @@ void ABBGoreTestBlade::Tick(float DeltaSeconds)
 	const FVector Along = Grip->GetUpVector();         // Z: base -> tip
 	const double Time = GetWorld()->GetTimeSeconds();
 
-	for (TActorIterator<ABBPuppet> It(GetWorld()); It; ++It)
+	auto Process = [&](AActor* P, UBBHitboxComponent* HB, UBBInjuryComponent* Inj, bool bSelf)
 	{
-		ABBPuppet* P = *It;
-		UBBHitboxComponent* HB = P->GetHitboxes();
-		if (!HB) continue;
+		if (!HB || !Inj) return;
 		// Of all blade samples that touch, use the fastest: the tip outruns the base, and the base sample (checked
 		// first before) gave slow, weak hits or none at all.
 		int32 Best = INDEX_NONE; float BestSpeed = 0.f; FBBHitboxHit BestHit;
@@ -145,12 +146,14 @@ void ABBGoreTestBlade::Tick(float DeltaSeconds)
 			if (Speed < MinHitSpeed || Speed <= BestSpeed || Speed > TeleportSpeed) continue;   // a reset/jump isn't a swing
 			const FBBHitboxHit H = HB->TraceAtTime(PrevSamples[i], Now[i], BladeSize.X * 0.5f);
 			if (!H.bHit) continue;
+			// Your own hands hold the sword: only arms, legs, torso and head can be cut off yourself.
+			if (bSelf && (H.Part == EBBBodyPart::HandL || H.Part == EBBBodyPart::HandR)) continue;
 			Best = i; BestSpeed = Speed; BestHit = H;
 		}
-		if (Best == INDEX_NONE) continue;
+		if (Best == INDEX_NONE) return;
 		const FBBHitboxHit& H = BestHit;
-		const TPair<TWeakObjectPtr<ABBPuppet>, uint8> Key(P, uint8(H.Part));
-		if (const double* T = LastHitTime.Find(Key)) if (Time - *T < PartCooldown) continue;
+		const TPair<TWeakObjectPtr<AActor>, uint8> Key(P, uint8(H.Part));
+		if (const double* T = LastHitTime.Find(Key)) if (Time - *T < PartCooldown) return;
 		LastHitTime.Add(Key, Time);
 
 		const FVector Dir = (Now[Best] - PrevSamples[Best]).GetSafeNormal();
@@ -159,15 +162,24 @@ void ABBGoreTestBlade::Tick(float DeltaSeconds)
 		const EBBDamageKind Kind = (Best == NumSamples - 1 && A > 0.7f) ? EBBDamageKind::Pierce
 			: F > 0.75f ? EBBDamageKind::Blunt : EBBDamageKind::Sharp;
 		const float UseSpeed = FMath::Min(BestSpeed * SwingSpeedScale, MaxHitSpeed);
-		const bool bLanded = P->Hit(H.Part, Kind, UseSpeed, 1.f, H.Point, Dir, H.AlongBone);
+		FBBHit Hit;
+		Hit.AlongBone = H.AlongBone;
+		Hit.Part = H.Part; Hit.Kind = Kind; Hit.ImpactSpeed = UseSpeed; Hit.Severity = 1.f;
+		Hit.ImpactPoint = H.Point; Hit.ImpactDirection = Dir; Hit.Instigator = nullptr;
+		const bool bLanded = Inj->ApplyHit(Hit);
 		const UEnum* PartEnum = StaticEnum<EBBBodyPart>();
 		const UEnum* KindEnum = StaticEnum<EBBDamageKind>();
-		LastHitText = FString::Printf(TEXT("%s  %s  %.0f cm/s  %s"),
+		LastHitText = FString::Printf(TEXT("%s%s  %s  %.0f cm/s  %s"), bSelf ? TEXT("YOU: ") : TEXT(""),
 			*PartEnum->GetDisplayNameTextByValue((int64)H.Part).ToString(), *KindEnum->GetDisplayNameTextByValue((int64)Kind).ToString(),
-			UseSpeed, bLanded ? ((P->GetInjury()->IsSevered(H.Part) || (BBBody::ChildPart(H.Part) != EBBBodyPart::MAX && P->GetInjury()->IsSevered(BBBody::ChildPart(H.Part)))) ? TEXT("-> SEVERED") : TEXT("-> wounded")) : TEXT("(no effect)"));
+			UseSpeed, bLanded ? ((Inj->IsSevered(H.Part) || (BBBody::ChildPart(H.Part) != EBBBodyPart::MAX && Inj->IsSevered(BBBody::ChildPart(H.Part)))) ? TEXT("-> SEVERED") : TEXT("-> wounded")) : TEXT("(no effect)"));
 		UE_LOG(LogTemp, Log, TEXT("BBHIT %s sample=%d raw=%.0f used=%.0f along=%.2f flat=%.2f bone=%.2f integrity=%.0f"), *LastHitText,
-			Best, BestSpeed, UseSpeed, A, F, H.AlongBone, P->GetInjury()->GetPart(H.Part).Integrity);
-	}
+			Best, BestSpeed, UseSpeed, A, F, H.AlongBone, Inj->GetPart(H.Part).Integrity);
+	};
+	for (TActorIterator<ABBPuppet> It(GetWorld()); It; ++It)
+		Process(*It, (*It)->GetHitboxes(), (*It)->GetInjury(), false);
+	if (bVRMode)   // in the headset you can cut yourself too
+		for (TActorIterator<ABBVRPawn> It(GetWorld()); It; ++It)
+			Process(*It, (*It)->GetHitboxes(), (*It)->GetInjury(), true);
 	FMemory::Memcpy(PrevSamples, Now, sizeof(Now));
 	(void)Edge;
 }

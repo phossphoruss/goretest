@@ -68,7 +68,7 @@ private:
 	static constexpr int32 NumSamples = 6;
 	FVector PrevSamples[NumSamples];
 	bool bHavePrev = false;
-	TMap<TPair<TWeakObjectPtr<ABBPuppet>, uint8>, double> LastHitTime;
+	TMap<TPair<TWeakObjectPtr<AActor>, uint8>, double> LastHitTime;
 	void SamplePoints(FVector Out[NumSamples]) const;
 };
 

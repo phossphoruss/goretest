@@ -175,8 +175,9 @@ bool FBBFirstPersonTest::RunTest(const FString&)
 	TestFalse(TEXT("everyone else can see the body"), P->GetBody()->bOnlyOwnerSee);
 	TestTrue(TEXT("first-person arms are only visible to the owner"), P->GetFirstPersonArms()->bOnlyOwnerSee);
 	TestNotNull(TEXT("body mesh loaded"), P->GetBody()->GetSkinnedAsset());
-	// The player's own modelled arms are off on purpose (the stock VR hands are shown instead).
-	TestNull(TEXT("no first-person arms mesh is loaded"), P->GetFirstPersonArms()->GetSkinnedAsset());
+	// You see your own body (head collapsed in the copy) through this owner-only mesh.
+	TestNotNull(TEXT("own first-person body mesh loaded"), P->GetFirstPersonArms()->GetSkinnedAsset());
+	TestTrue(TEXT("player scale stays life size outside a headset"), P->GetFirstPersonArms()->GetComponentScale().X == 1.f);
 	TestTrue(TEXT("hitboxes exist for all 10 body parts"), P->GetHitboxes()->Shapes.Num() == 10 && P->GetHitboxes()->GetCapsule(EBBBodyPart::Head) != nullptr);
 	return true;
 }

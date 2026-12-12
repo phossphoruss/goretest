@@ -11,12 +11,15 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "BBAvatarComponent.h"
 #include "BBHitboxComponent.h"
+#include "BBGoreComponent.h"
+#include "GameFramework/WorldSettings.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Animation/AnimInstance.h"
 #include "Engine/Engine.h"
 #include "IXRTrackingSystem.h"
+#include "IHeadMountedDisplay.h"
 #include "StereoRendering.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -114,10 +117,11 @@ ABBVRPawn::ABBVRPawn()
 	WatchMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Bloodbath/Cosmetics/SK_Watch.SK_Watch")));
 
 	BodyMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Bloodbath/Characters/Player/SK_Player.SK_Player")));
-	ArmsMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Bloodbath/Characters/Player/SK_PlayerArms.SK_PlayerArms")));
+	ArmsMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Bloodbath/Characters/Player/SK_Player.SK_Player")));
 
 	Avatar = CreateDefaultSubobject<UBBAvatarComponent>(TEXT("Avatar"));
 	Hitboxes = CreateDefaultSubobject<UBBHitboxComponent>(TEXT("Hitboxes"));
+	Gore = CreateDefaultSubobject<UBBGoreComponent>(TEXT("Gore"));   // you can cut your own limbs off
 
 	Locomotion = CreateDefaultSubobject<UBBHandLocomotionComponent>(TEXT("Locomotion"));
 	Injury = CreateDefaultSubobject<UBBInjuryComponent>(TEXT("Injury"));
@@ -138,18 +142,6 @@ void ABBVRPawn::BeginPlay()
 		ArmsToBody.SetNum(RA.GetNum());
 		for (int32 i = 0; i < RA.GetNum(); ++i) ArmsToBody[i] = Body->GetBoneIndex(RA.GetBoneName(i));
 	}
-	if (IsLocallyControlled())
-	{
-		USkeletalMesh* HL = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/XRMannequins/Meshes/SKM_MannyXR_left.SKM_MannyXR_left"));
-		USkeletalMesh* HR = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/XRMannequins/Meshes/SKM_MannyXR_right.SKM_MannyXR_right"));
-		UClass* Anim = LoadClass<UAnimInstance>(nullptr, TEXT("/Game/XRMannequins/Meshes/ABP_MannequinsXR.ABP_MannequinsXR_C"));
-		for (int32 i = 0; i < 2; ++i)
-		{
-			USkeletalMeshComponent* H = i == 0 ? DefaultHandL.Get() : DefaultHandR.Get();
-			if (USkeletalMesh* M = i == 0 ? HL : HR) H->SetSkeletalMesh(M);
-			if (Anim) { H->SetAnimationMode(EAnimationMode::AnimationBlueprint); H->SetAnimInstanceClass(Anim); }
-		}
-	}
 	if (USkeletalMesh* WM = bWearWatch ? WatchMesh.LoadSynchronous() : nullptr)
 	{
 		Watch->SetSkinnedAssetAndUpdate(WM);
@@ -161,6 +153,8 @@ void ABBVRPawn::BeginPlay()
 	{
 		Watch->SetVisibility(false);
 	}
+	Gore->SetBodyMesh(Body);
+	ApplyPlayerScale();
 	Avatar->Setup(Body);
 	Hitboxes->Setup(Body);
 	Injury->OnPartSevered.AddDynamic(this, &ABBVRPawn::HandlePartSevered);
@@ -212,6 +206,17 @@ void ABBVRPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	if (IsLocallyControlled() && !IsDesktopMode() && GEngine && GEngine->XRSystem.IsValid())
+	{
+		// The origin must be the real floor, or the hands can't reach the ground. Re-assert it (the runtime may not be ready at BeginPlay).
+		TrackingOriginCheck -= DeltaSeconds;
+		if (TrackingOriginCheck <= 0.f)
+		{
+			TrackingOriginCheck = 1.f;
+			if (GEngine->XRSystem->GetTrackingOrigin() != EHMDTrackingOrigin::LocalFloor)
+				GEngine->XRSystem->SetTrackingOrigin(EHMDTrackingOrigin::LocalFloor);
+		}
+	}
 	if (IsLocallyControlled() && IsDesktopMode()) TickDesktop(DeltaSeconds);
 	else if (IsLocallyControlled()) ApplyStickInput(DeltaSeconds);
 
@@ -278,9 +283,10 @@ void ABBVRPawn::CopyPoseToArms()
 	const TArray<FTransform>& Src = Body->BoneSpaceTransforms;
 	for (int32 i = 0; i < Dst.Num() && i < ArmsToBody.Num(); ++i)
 		if (Src.IsValidIndex(ArmsToBody[i])) Dst[i] = Src[ArmsToBody[i]];
-	for (const TCHAR* Hand : { TEXT("hand_l"), TEXT("hand_r") })   // the stock VR hands replace the modelled ones
+	// You see your own body (arms, hands, chest, legs) but never your head: it is collapsed here (no cap, no flesh:
+	// the skin just ends, behind and below the camera).
 	{
-		const int32 HI = FirstPersonArms->GetBoneIndex(FName(Hand));
+		const int32 HI = FirstPersonArms->GetBoneIndex(FName("head"));
 		if (Dst.IsValidIndex(HI)) Dst[HI].SetScale3D(FVector(0.001f));
 	}
 	FirstPersonArms->MarkRefreshTransformDirty();
@@ -352,6 +358,23 @@ void ABBVRPawn::HandlePartSevered(EBBBodyPart Part, FVector Direction)
 	if (Part == EBBBodyPart::ForearmL) Hitboxes->SetPartEnabled(EBBBodyPart::HandL, false);
 	if (Part == EBBBodyPart::UpperArmR) { Hitboxes->SetPartEnabled(EBBBodyPart::ForearmR, false); Hitboxes->SetPartEnabled(EBBBodyPart::HandR, false); }
 	if (Part == EBBBodyPart::ForearmR) Hitboxes->SetPartEnabled(EBBBodyPart::HandR, false);
+}
+
+void ABBVRPawn::ApplyPlayerScale()
+{
+	// Only headset games scale the player (the desktop test pawn and the automated tests keep life size).
+	if (!GEngine || !GEngine->XRSystem.IsValid() || !GEngine->XRSystem->GetHMDDevice() || !GEngine->XRSystem->GetHMDDevice()->IsHMDEnabled()) return;
+	const float S = FMath::Max(PlayerScale, 0.1f);
+	if (FMath::IsNearlyEqual(S, 1.f)) return;
+	for (USceneComponent* C : { (USceneComponent*)Body.Get(), (USceneComponent*)FirstPersonArms.Get(), (USceneComponent*)Watch.Get() })
+		if (C) C->SetWorldScale3D(FVector(S));
+	if (IsLocallyControlled())
+	{
+		// The headset's tracked movement is multiplied by this: a bigger player in the same world.
+		if (AWorldSettings* WS = GetWorld() ? GetWorld()->GetWorldSettings() : nullptr) WS->WorldToMeters = 100.f * S;
+		StickSpeed *= S;
+		Locomotion->ScaleTuning(S);
+	}
 }
 
 void ABBVRPawn::ApplyStickInput(float Dt)

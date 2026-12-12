@@ -18,6 +18,7 @@ class UAnimInstance;
 class USkeletalMesh;
 class UBBAvatarComponent;
 class UBBHitboxComponent;
+class UBBGoreComponent;
 
 /** Compact VR pose sent by the owning client and replicated to everyone else. World space. */
 USTRUCT()
@@ -63,6 +64,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Bloodbath") float GetGrip(bool bLeft) const { return (bLeft ? ShownPose.LeftGrip : ShownPose.RightGrip) / 255.f; }
 	UFUNCTION(BlueprintPure, Category = "Bloodbath") USphereComponent* GetHandCollider(bool bLeft) const { return bLeft ? LeftHand : RightHand; }
 	UFUNCTION(BlueprintPure, Category = "Bloodbath") UBBHitboxComponent* GetHitboxes() const { return Hitboxes; }
+	UFUNCTION(BlueprintPure, Category = "Bloodbath") UBBGoreComponent* GetGore() const { return Gore; }
 	UFUNCTION(BlueprintPure, Category = "Bloodbath") UBBAvatarComponent* GetAvatar() const { return Avatar; }
 	/** Full body: seen by everyone except its owner. */
 	UFUNCTION(BlueprintPure, Category = "Bloodbath") UPoseableMeshComponent* GetBody() const { return Body; }
@@ -119,7 +121,10 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> DefaultHandL;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> DefaultHandR;
 	/** The player's own modelled arms: off (the stock VR hands are shown instead). The dummy/other bodies keep theirs. */
-	UPROPERTY(EditAnywhere, Category = "Body") bool bShowFirstPersonArms = false;
+	UPROPERTY(EditAnywhere, Category = "Body") bool bShowFirstPersonArms = true;   // the player model's own arms and hands (the stock VR hands are not used)
+	/** How much bigger than life the player is (world-to-meters scale; the body, hands and collision scale with it). */
+	UPROPERTY(EditAnywhere, Category = "Body") float PlayerScale = 1.25f;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UBBGoreComponent> Gore;
 	/** Left thumbstick walks, right thumbstick turns (on top of the arm locomotion). */
 	UPROPERTY(EditAnywhere, Category = "Locomotion") bool bStickLocomotion = true;
 	UPROPERTY(EditAnywhere, Category = "Locomotion") float StickSpeed = 230.f;
@@ -154,6 +159,8 @@ private:
 	void CopyPoseToArms();
 	void UpdateDefaultHands();
 	void ApplyStickInput(float Dt);
+	void ApplyPlayerScale();
+	float TrackingOriginCheck = 0.f;
 	TArray<int32> ArmsToBody; // arms bone index -> body bone index
 	TArray<int32> WatchToBody; // watch bone index -> body bone index
 	void CopyPoseToWatch();
