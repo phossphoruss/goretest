@@ -136,6 +136,7 @@ ABBSeveredLimb* UBBGoreComponent::SeverPart(EBBBodyPart Part, FVector Direction,
 
 	FVector Joint, Out;
 	if (!GetJoint(Part, Joint, Out)) return nullptr;
+	const float S = FMath::Max(M->GetComponentScale().X, 0.01f);   // the player's body is scaled up in a headset: every cm offset scales with it
 
 	TArray<EBBBodyPart> Gone;
 	BBBody::GetDistalParts(Part, Gone);
@@ -166,7 +167,7 @@ ABBSeveredLimb* UBBGoreComponent::SeverPart(EBBBodyPart Part, FVector Direction,
 			PieceXf.SetScale3D(M->GetComponentScale()); // bone transforms can carry the importer's unit scale
 			Limb->AddPiece(*PieceMesh, PieceXf, nullptr, nullptr);
 		}
-		Limb->AddCap(SolidPieces ? nullptr : StumpCapMesh.Get(), Joint, -Out, CapScale(Part));   // solid pieces are already closed
+		Limb->AddCap(SolidPieces ? nullptr : StumpCapMesh.Get(), Joint, -Out, CapScale(Part) * S);   // solid pieces are already closed
 		const FVector Throw = Direction.GetSafeNormal() * Force + Out * Force * 0.3f + FVector(0, 0, Force * 0.35f);
 		const bool bHand = Part == EBBBodyPart::HandL || Part == EBBBodyPart::HandR;
 		Limb->Launch(Throw, FMath::VRand() * (bHand ? 150.f : 420.f));   // hands: a small flop, not a wild spin
@@ -188,15 +189,15 @@ ABBSeveredLimb* UBBGoreComponent::SeverPart(EBBBodyPart Part, FVector Direction,
 		{
 			// Legs are cut horizontally under the pelvis: the cap faces straight down, centred on the leg (16 cm out from the joint).
 			const FVector Side = FVector(Out.X, Out.Y, 0).GetSafeNormal();
-			CapPos = Joint + Side * 16.f + FVector(0, 0, 3.f);
+			CapPos = Joint + Side * 16.f * S + FVector(0, 0, 3.f * S);
 			CapDir = FVector(0, 0, -1);
 		}
 		else
 		{
 			// Hiding the bone pinches the skin into a funnel whose tip is the joint; sit the cap out at the funnel's mouth.
-			CapPos = Joint + Out.GetSafeNormal() * CapOffset(Part);
+			CapPos = Joint + Out.GetSafeNormal() * CapOffset(Part) * S;
 		}
-		Cap->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(CapDir).ToQuat(), CapPos, FVector(CapScale(Part))));
+		Cap->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(CapDir).ToQuat(), CapPos, FVector(CapScale(Part) * S)));
 		Cap->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, M->GetParentBone(GetBoneForPart(Part)));
 		Cap->RegisterComponent();
 	}
